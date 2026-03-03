@@ -1,0 +1,13 @@
+# requirements.txt (bổ sung)
+yt-dlp>=2025.05.22
+bgutil-ytdlp-pot-provider>=1.2.2
+requests>=2.31.0
+
+# Kiểm tra POT
+#python main.py check-pot
+
+# Bật POT
+#python main.py config --pot on
+
+# Tải video thử
+#python main.py txt --folder ./test

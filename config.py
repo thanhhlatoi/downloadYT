@@ -1,18 +1,33 @@
- # config.py
-YT_DLP_PATH = r"D:\youtube\Capcut\new\TAI VIDEO MOI NHAT - BAO GOM SUB\yt-dlp.exe"
-FFMPEG_PATH = r"C:\ffmpeg\bin"
-COOKIES_FILE = "cookies.txt"
-ARCHIVE_FILE = "downloaded.txt"
+# config.py
+import json
+from pathlib import Path
 
-DEFAULT_FORMAT = "(bestvideo[vcodec^=avc1][height<=480]/bestvideo[height<=480])+bestaudio[ext=m4a]/best"
-DEFAULT_CONCURRENT_FRAGMENTS = "3"  # mặc định, có thể override
-MAX_RETRIES_PER_VIDEO = 3
-MAX_WORKERS = 4  # số video tải song song
+BASE_DIR = Path(__file__).parent
 
-# POT Provider settings
-POT_PROVIDER_ENABLED = True  # Bật/tắt POT
-POT_PROVIDER_TYPE = "plugin"  # "plugin" hoặc "server"
-POT_SERVER_URL = "http://127.0.0.1:4416"  # Nếu dùng server mode
+YT_DLP_PATH = "yt-dlp"
+FFMPEG_PATH = "ffmpeg"
+COOKIES_FILE = str(BASE_DIR / "cookies.txt")
+ARCHIVE_FILE = str(BASE_DIR / "archive.txt")
+DEFAULT_FORMAT = "best[height<=1080][ext=mp4]"
+MAX_WORKERS = 2
 
-# Player clients mặc định (như checkbox trong ảnh)
-DEFAULT_PLAYER_CLIENTS = ["default", "web-safari", "mweb"]
+POT_CONFIG = {
+    "pot_provider_enabled": True,
+    "pot_provider_type": "script",
+    "pot_server_url": "http://127.0.0.1:4416",
+    "pot_use_docker": False,
+    "pot_provider_healthy": False,
+}
+
+CONFIG_FILE = BASE_DIR / "config.json"
+
+def load_config():
+    if CONFIG_FILE.exists():
+        with open(CONFIG_FILE, encoding='utf-8') as f:
+            config = json.load(f)
+            return {**POT_CONFIG, **config}
+    return POT_CONFIG.copy()
+
+def save_config(config):
+    with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
+        json.dump(config, f, indent=2, ensure_ascii=False)

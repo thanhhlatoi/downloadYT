@@ -1,6 +1,8 @@
-# core/yt_dlp_wrapper.py (sửa lại hoàn chỉnh)
-
+# core/yt_dlp_wrapper.py
 from config import YT_DLP_PATH, FFMPEG_PATH, COOKIES_FILE, ARCHIVE_FILE, DEFAULT_FORMAT
+from pathlib import Path
+
+BASE_DIR = Path(__file__).parent.parent
 
 def build_common_args(folder, config):
     args = [
@@ -15,28 +17,18 @@ def build_common_args(folder, config):
         "--windows-filenames",
         "--no-overwrites",
         "--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "--sleep-interval", "5",
+        "--max-sleep-interval", "30",
+        "--sleep-requests", "1.0",
     ]
 
-    # Nếu dùng POT → ưu tiên bỏ cookie
+    # Xử lý PO Token
     if config.get("pot_provider_enabled", False):
-        print("POT bật → không dùng cookie")
+        print("🔑 Đang sử dụng PO Token...")
+        # Plugin bgutil tự xử lý, chỉ cần extractor-args cơ bản
+        args.extend(["--extractor-args", "youtubepot-bgutilscript:"])
     else:
         args.extend(["--cookies", COOKIES_FILE])
-
-    # Thêm extractor-args cho player clients và POT nếu có
-    extractor_parts = []
-    if config.get("player_clients"):
-        clients = ",".join(config["player_clients"])
-        extractor_parts.append(f"player_client={clients}")
-
-    if config.get("pot_provider_enabled", False):
-        if config.get("pot_provider_type") == "server":
-            pot_url = config.get("pot_server_url", "http://127.0.0.1:4416")
-            extractor_parts.append(f"pot_provider_url={pot_url}")
-        # Plugin bgutil tự động, không cần thêm
-
-    if extractor_parts:
-        args.extend(["--extractor-args", f"youtube:{';'.join(extractor_parts)}"])
 
     return args
 
@@ -44,8 +36,8 @@ def build_txt_cmd(url, folder, index, config):
     args = build_common_args(folder, config)
     args.extend([
         "--format", DEFAULT_FORMAT,
-        "--concurrent-fragments", "6",
-        "-N", "6",
+        "--concurrent-fragments", "3",
+        "-N", "3",
         "--retries", "10",
         "--fragment-retries", "10",
         "-o", f"{folder}/%(autonumber)03d - %(title).100s.%(ext)s"
@@ -58,7 +50,7 @@ def build_channel_cmd(channel, start, end, folder, config):
         "--playlist-start", str(start),
         "--playlist-end", str(end),
         "--format", DEFAULT_FORMAT,
-        "--concurrent-fragments", "3",
+        "--concurrent-fragments", "2",
         "--retries", "infinite",
         "--fragment-retries", "infinite",
         "-o", f"{folder}/%(playlist_index)03d %(title).100s.%(ext)s"
