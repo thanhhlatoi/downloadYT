@@ -5,7 +5,7 @@ Tất cả các component được ghép lại ở đây
 """
 
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 import threading
 import queue
 from datetime import datetime
@@ -17,17 +17,16 @@ current_dir = Path(__file__).parent
 root_dir = current_dir.parent
 sys.path.insert(0, str(root_dir))
 
-from gui.styles import COLORS, FONTS, SIZES
+from gui.styles import COLORS
 from gui.components.header import HeaderFrame
 from gui.components.url_input_section import UrlInputSection
 from gui.components.settings_panel import SettingsPanel
 from gui.components.video_table import VideoTable
-from gui.components.pagination_bar import PaginationBar
 from gui.components.log_panel import LogPanel
 
 from core.pot_provider import POTProviderManager
 from downloaders.downloader import Downloader
-from config import load_config, save_config
+from config import load_config
 
 
 class YouTubeDownloaderGUI:
@@ -49,6 +48,10 @@ class YouTubeDownloaderGUI:
 
         # Log queue
         self.log_queue = queue.Queue()
+
+        # Trạng thái tải
+        self.is_downloading = False
+        self.current_downloader = None
 
         # Callback references
         self._create_ui()
@@ -112,18 +115,9 @@ class YouTubeDownloaderGUI:
             on_edit_video=self._edit_video,
             on_delete_video=self._delete_video,
             on_sync_video=self._sync_video,
-            on_delete_selected=self._delete_selected_videos  # ✅ Đã sửa (xóa khoảng trắng thừa)
+            on_delete_selected=self._delete_selected_videos
         )
         self.video_table.pack(fill=tk.BOTH, expand=True, pady=(0, 5))
-
-        # ── Pagination ───────────────────────────────────────────────────
-        self.pagination = PaginationBar(
-            main_frame,
-            get_current_page_callback=self.video_table.get_current_page,
-            get_total_pages_callback=self.video_table.get_total_pages,
-            on_page_change_callback=self._on_page_changed
-        )
-        self.pagination.pack(fill=tk.X, pady=(5, 0))
 
         # ── Log Panel ────────────────────────────────────────────────────
         self.log_panel = LogPanel(
@@ -184,65 +178,106 @@ class YouTubeDownloaderGUI:
                 f.write(f"{url}\n")
 
         self.video_table.refresh()
-        self.pagination.refresh()
         self.log(f"Đã thêm {len(new_videos)} video vào danh sách")
         self.url_section.url_text.delete("1.0", tk.END)
 
     def _start_bulk_download(self):
+        """Bắt đầu tải nhiều video được chọn"""
+        # Nếu đang tải, hủy tác vụ cũ
+        if self.current_downloader:
+            self.log("🛑 Hủy tác vụ tải trước đó...")
+            self.current_downloader.cancel_all()
+            self.current_downloader = None
+            # Không cần đợi, cứ tiếp tục
+
         selected = self.video_table.get_selected_videos()
         if not selected:
             messagebox.showwarning("Cảnh báo", "Vui lòng chọn ít nhất một video")
             return
 
         folder = self.settings_panel.path_entry.get().strip() or "./downloads"
+
+        # Vô hiệu hóa nút download
+        if hasattr(self.settings_panel, 'download_btn'):
+            self.settings_panel.download_btn.config(state=tk.DISABLED)
+
+        self.is_downloading = True
+        self.current_downloader = Downloader()
         threading.Thread(
             target=self._download_thread,
-            args=(selected, folder),
+            args=(selected, folder, self.current_downloader),
             daemon=True
         ).start()
 
     def _download_single_video(self, video):
+        """Tải một video đơn lẻ"""
+        # Nếu đang tải, hủy tác vụ cũ
+        if self.current_downloader:
+            self.log("🛑 Hủy tác vụ tải trước đó...")
+            self.current_downloader.cancel_all()
+            self.current_downloader = None
+
         folder = self.settings_panel.path_entry.get().strip() or "./downloads"
+
+        if hasattr(self.settings_panel, 'download_btn'):
+            self.settings_panel.download_btn.config(state=tk.DISABLED)
+
+        self.is_downloading = True
+        self.current_downloader = Downloader()
         threading.Thread(
             target=self._download_thread,
-            args=([video], folder),
+            args=([video], folder, self.current_downloader),
             daemon=True
         ).start()
 
-    def _download_thread(self, videos, folder):
-        """Thread tải video"""
-        self.log(f"Bắt đầu tải {len(videos)} video...")
+    def _download_thread(self, videos, folder, downloader):
+        """Thread tải video (chạy nền)"""
+        self.log(f"📥 Bắt đầu tải {len(videos)} video...")
 
-        # Tạo file tạm links_temp.txt
-        temp_file = root_dir / 'links_temp.txt'
-        with open(temp_file, 'w', encoding='utf-8') as f:
-            for v in videos:
-                f.write(f"{v['url']}\n")
+        # Lấy danh sách URL
+        urls = [v['url'] for v in videos]
+
+        # Lấy options từ settings panel
+        options = self.settings_panel.get_download_options()
 
         try:
-            # Dùng Downloader
-            downloader = Downloader()
-            
-            # Tải video
-            downloader.download_from_txt(folder)
+            # Gọi download_multiple
+            results = downloader.download_multiple(urls, folder, options)
 
-            for v in videos:
-                v['status'] = '✅ Đã tải'
-                v['video_status'] = 'Hoàn thành'
+            # Cập nhật trạng thái từng video dựa trên kết quả
+            for res in results:
+                # Tìm video theo URL
+                video = next((v for v in videos if v['url'] == res['url']), None)
+                if video:
+                    if res['success']:
+                        video['status'] = '✅ Đã tải'
+                        video['video_status'] = 'Hoàn thành'
+                    else:
+                        video['status'] = '❌ Lỗi'
+                        video['video_status'] = f'Thất bại: {res.get("error", "Không rõ lỗi")}'
+                else:
+                    self.log(f"⚠️ Không tìm thấy video cho URL: {res['url']}")
 
-            self.root.after(0, lambda: [
-                self.video_table.refresh(),
-                self.log(f"Hoàn tất tải {len(videos)} video")
-            ])
+            # Thông báo tổng kết
+            success_count = sum(1 for r in results if r['success'])
+            fail_count = len(results) - success_count
+            self.log(f"✅ Hoàn tất: {success_count} thành công, {fail_count} thất bại")
 
         except Exception as e:
-            self.log(f"Lỗi tải xuống: {str(e)}")
+            self.log(f"🔥 Lỗi tải xuống: {str(e)}")
             import traceback
             traceback.print_exc()
-
         finally:
-            if temp_file.exists():
-                temp_file.unlink()
+            # Kết thúc, kích hoạt lại nút và refresh bảng
+            self.root.after(0, self._finish_download)
+
+    def _finish_download(self):
+        """Dọn dẹp sau khi tải xong (chạy trên main thread)"""
+        self.is_downloading = False
+        self.current_downloader = None
+        if hasattr(self.settings_panel, 'download_btn'):
+            self.settings_panel.download_btn.config(state=tk.NORMAL)
+        self.video_table.refresh()
 
     def _edit_video(self, video):
         messagebox.showinfo("Chỉnh sửa", f"Chỉnh sửa video ID: {video['id']}\n(Chức năng đang phát triển)")
@@ -255,7 +290,6 @@ class YouTubeDownloaderGUI:
                 f.write(f"{v['url']}\n")
 
         self.video_table.refresh()
-        self.pagination.refresh()
         self.log(f"Đã xóa video ID {video['id']}")
 
     def _delete_selected_videos(self, selected_videos):
@@ -263,19 +297,18 @@ class YouTubeDownloaderGUI:
         for video in selected_videos:
             if video in self.video_list:
                 self.video_list.remove(video)
-        
+
         # Cập nhật lại STT
         for i, v in enumerate(self.video_list, 1):
             v['stt'] = i
             v['id'] = i
-        
+
         # Cập nhật file links.txt
         with open(root_dir / "links.txt", 'w', encoding='utf-8') as f:
             for v in self.video_list:
                 f.write(f"{v['url']}\n")
-        
+
         self.video_table.refresh()
-        self.pagination.refresh()
         self.log(f"Đã xóa {len(selected_videos)} video")
 
     def _sync_video(self, video):
@@ -284,10 +317,6 @@ class YouTubeDownloaderGUI:
         video['title'] = f"Video từ {video['url'][:40]}..."
         self.video_table.refresh()
         self.log(f"Đã đồng bộ video ID {video['id']}")
-
-    def _on_page_changed(self, new_page: int):
-        self.video_table.set_page(new_page)
-        self.pagination.refresh()
 
     def log(self, message: str):
         """Gửi log vào queue để hiển thị"""

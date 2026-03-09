@@ -4,8 +4,8 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).parent
 
-YT_DLP_PATH = "yt-dlp"
-FFMPEG_PATH = "ffmpeg"
+YT_DLP_PATH = r"E:\Tool\yt-dlp.exe"
+FFMPEG_PATH = r"E:\Tool\ffmpeg\bin"
 COOKIES_FILE = str(BASE_DIR / "cookies.txt")
 ARCHIVE_FILE = str(BASE_DIR / "archive.txt")
 DEFAULT_FORMAT = "best[height<=1080][ext=mp4]"

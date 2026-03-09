@@ -7,5 +7,10 @@
   "player_clients": [
     "web",
     "android"
-  ]
+  ],
+  "max_concurrent": 3,
+  "bandwidth_limit": "",
+  "priority_mode": "sequential",
+  "retry_count": 3,
+  "fragment_retries": 10
 }

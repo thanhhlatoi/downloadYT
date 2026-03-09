@@ -1,23 +1,25 @@
 # run.py
-#!/usr/bin/env python3
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+
 """
-Script chạy GUI từ thư mục gốc
+YouTube Downloader Pro
+Main entry point
 """
+
 import sys
+import os
 from pathlib import Path
 
-# Thêm thư mục hiện tại vào path
-current_dir = Path(__file__).parent
-sys.path.insert(0, str(current_dir))
+# Add project root to path
+sys.path.insert(0, str(Path(__file__).parent))
 
-try:
+if __name__ == "__main__":
+    # Check for required files
+    if not os.path.exists("yt-dlp.exe"):
+        print("⚠️  yt-dlp.exe not found in current directory")
+        print("📥 Download from: https://github.com/yt-dlp/yt-dlp/releases")
+    
+    # Run the application
     from gui.main_window import main
-    print("🚀 Đang khởi động YouTube Downloader GUI...")
-    print(f"📁 Thư mục làm việc: {current_dir}")
     main()
-except ImportError as e:
-    print(f"❌ Lỗi import: {e}")
-    print("\n🔍 Kiểm tra cấu trúc thư mục:")
-    print(f"  - Thư mục hiện tại: {current_dir}")
-    print(f"  - Các thư mục con: {[p.name for p in current_dir.iterdir() if p.is_dir()]}")
-    input("\nNhấn Enter để thoát...")

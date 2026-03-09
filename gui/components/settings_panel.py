@@ -5,6 +5,7 @@ Panel cài đặt bên phải: đường dẫn lưu, định dạng, ngôn ngữ
 
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from gui.components.settings_dialog import SettingsDialog
 from gui.styles import COLORS, FONTS, SIZES
 from gui.components.rounded_button import RoundedButton
 
@@ -227,10 +228,10 @@ class SettingsPanel(tk.Frame):
             bg=COLORS["panel_bg"], font=FONTS["default"]
         ).pack(side=tk.LEFT, padx=(0, 12))
 
-        tk.Checkbutton(
-            checkbox_frame, text="PO Token", variable=self.pot_var,
-            bg=COLORS["panel_bg"], font=FONTS["bold"], fg=COLORS["primary"]
-        ).pack(side=tk.LEFT, padx=(20, 0))
+        # tk.Checkbutton(
+        #     checkbox_frame, text="PO Token", variable=self.pot_var,
+        #     bg=COLORS["panel_bg"], font=FONTS["bold"], fg=COLORS["primary"]
+        # ).pack(side=tk.LEFT, padx=(20, 0))
 
     def _create_action_buttons(self):
         button_frame = tk.Frame(self, bg=COLORS["panel_bg"])
@@ -265,7 +266,15 @@ class SettingsPanel(tk.Frame):
             self.path_entry.insert(0, folder)
 
     def _edit_settings(self):
-        messagebox.showinfo("Thông báo", "Chức năng chỉnh sửa cấu hình đang phát triển")
+        """Mở dialog chỉnh sửa cấu hình nâng cao"""
+        def on_save(updated_config):
+            # Cập nhật config trong panel (nếu cần)
+            self.config.update(updated_config)
+            # Có thể cập nhật UI nếu cần, ví dụ: checkbox PO Token
+            self.pot_var.set(updated_config.get("pot_provider_enabled", False))
+
+        dialog = SettingsDialog(self, self.config, on_save_callback=on_save)
+        dialog.show()  # Hiển thị và chờ
 
     def _on_download(self):
         if self.on_download:
