@@ -1,0 +1,16 @@
+{
+  "pot_provider_enabled": true,
+  "pot_provider_type": "server",
+  "pot_server_url": "http://127.0.0.1:4416",
+  "pot_use_docker": true,
+  "pot_provider_healthy": false,
+  "player_clients": [
+    "web",
+    "android"
+  ],
+  "max_concurrent": 3,
+  "bandwidth_limit": "",
+  "priority_mode": "sequential",
+  "retry_count": 3,
+  "fragment_retries": 10
+}

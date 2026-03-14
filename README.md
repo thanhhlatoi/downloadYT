@@ -42,3 +42,8 @@ Tích hợp retry khi lỗi, skip tự động nếu fail, log chi tiết, và c
    - Có thể comment bằng `#`
 
 ## Cấu trúc thư mục
+# Cách 1: Gõ python main.py (không tham số)
+python main.py
+
+# Cách 2: Gõ python main.py --gui
+python main.py --gui
